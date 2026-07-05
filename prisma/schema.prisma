@@ -1,0 +1,87 @@
+// Prisma schema — магазин вязаных изделий из шерсти ручной работы
+// Документация: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Тип шерсти: меринос, альпака, кашемир, акрил, смесовая
+// У каждого типа своя цена за грамм и доступные цвета
+model WoolType {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  pricePerGram    Float
+  // Доступные цвета хранятся как JSON-строка (SQLite не поддерживает списки)
+  // Пример: '["натуральный","пудровый","графит"]'
+  colorsAvailable String   @default("[]")
+  description     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  orders          Order[]
+}
+
+// Тип вязки: лицевая гладь, резинка, ажурная, косая, жаккард
+// priceModifier — множитель, на который умножается стоимость работы с шерстью
+model KnittingStyle {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  priceModifier Float
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  orders        Order[]
+}
+
+// Готовое изделие (фасон): сумка-шоппер, рюкзак, клатч, кошелёк, чехол, шапка, шарф
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  basePrice   Float
+  // Вес изделия в граммах — нужен для расчёта стоимости шерсти
+  weightGrams Float
+  category    String
+  description String?
+  // Путь к фото в /public/uploads/
+  image       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  orders      Order[]
+}
+
+// Заказ покупателя
+// Статусы: NEW (новый) → IN_PROGRESS (в работе) → READY (готов) → SHIPPED (отправлен)
+// SQLite не поддерживает enum, поэтому status хранится строкой с валидацией в коде
+model Order {
+  id           String   @id @default(cuid())
+  customerName String
+  phone        String
+  productId    String
+  woolId       String
+  knittingId   String
+  // Выбранный цвет шерсти (свободный текст из списка colorsAvailable)
+  color        String?
+  // Итоговая цена = basePrice + (weightGrams * woolPricePerGram) * knittingModifier
+  totalPrice   Float
+  status       String   @default("NEW")
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  product   Product         @relation(fields: [productId], references: [id])
+  wool      WoolType        @relation(fields: [woolId], references: [id])
+  knitting  KnittingStyle   @relation(fields: [knittingId], references: [id])
+}
+
+// Администратор магазина (вход в админ-панель)
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
