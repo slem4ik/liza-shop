@@ -1,0 +1,57 @@
+# Render Blueprint — деплой Next.js + Prisma + SQLite
+# Документация: https://render.com/docs/blueprint-spec
+#
+# Этот файл говорит Render'у как собрать и запустить ваш сайт автоматически.
+# После подключения репозитория на GitHub Render прочитает этот файл и
+# создаст сервис без ручной настройки.
+
+services:
+  - type: web
+    name: teplaya-pryazha          # имя вашего сайта (видно в URL: teplaya-pryazha.onrender.com)
+    runtime: node
+    plan: free                      # бесплатный тариф
+    region: frankfurt              # регион сервера (frankfurt = ближе к России/Европе)
+
+    # Версия Node.js — указываем явно для совместимости с Next.js 16
+    nodeVersion: 20.11.0
+
+    # Команда сборки: что выполнить при деплое
+    # 1. npm install --include=dev — установить ВСЕ зависимости (включая devDependencies,
+    #    необходимые для сборки: @tailwindcss/postcss, typescript, @types/react и т.д.)
+    # 2. npx prisma generate — сгенерировать Prisma-клиент
+    # 3. npx prisma db push — создать таблицы в SQLite
+    # 4. npm run build — собрать Next.js в production-режиме
+    buildCommand: npm install --include=dev && npx prisma generate && npx prisma db push && npm run build
+
+    # Команда запуска: запустить production-сервер Next.js
+    startCommand: npm run start
+
+    # Переменные окружения (значения задаются в панели Render)
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:./db/custom.db
+      - key: NEXTAUTH_SECRET
+        # ВАЖНО: нажмите "Generate" в панели Render для создания случайной строки
+        sync: false
+      - key: NEXTAUTH_URL
+        # ВАЖНО: замените на ваш реальный URL после первого деплоя
+        # Например: https://teplaya-pryazha.onrender.com
+        sync: false
+
+    # Автоматический деплой при push в main
+    autoDeploy: true
+
+    # ВАЖНО про диск (постоянное хранилище SQLite):
+    # На бесплатном тарифе Render НЕ даёт постоянный диск.
+    # Это значит, что при каждом перезапуске сервиса файл db/custom.db будет создаваться заново.
+    # Решения:
+    #   1. Для демо/теста — устраивает (выполняете seed после каждого деплоя через Shell)
+    #   2. Для прода — тариф Starter ($7/мес) + секция disk ниже (раскомментировать)
+    #   3. Альтернатива — миграция на PostgreSQL (см. DEPLOY.md вариант 3)
+    #
+    # disk:
+    #   name: sqlite-data
+    #   mountPath: /opt/render/project/src/db
+    #   sizeGB: 1
